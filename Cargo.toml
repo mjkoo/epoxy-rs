@@ -20,3 +20,7 @@ shared_library = "0.1"
 [features]
 default = ["gl_generator/unstable_generator_utils"]
 debug_marker = []
+
+[dev-dependencies]
+glow = "0.18.0"
+libloading = "0.9.1"
