@@ -1,13 +1,13 @@
 [package]
 authors = ["Maxwell Koo <mjkoo90@gmail.com>"]
 build = "build/main.rs"
+include = ["/build", "/src", "/tests", "/LICENSE", "/README.md"]
 description = "Rust bindings for libepoxy, an OpenGL function pointer manager."
 keywords = ["epoxy", "libepoxy", "opengl", "gl", "gtk"]
 license = "Apache-2.0"
 name = "epoxy"
 repository = "https://github.com/mjkoo/epoxy-rs"
 version = "0.1.0"
-publish = false
 
 [build-dependencies]
 gl_generator = "0.9"
