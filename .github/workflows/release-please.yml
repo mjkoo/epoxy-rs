@@ -1,11 +1,11 @@
-# Opens and updates the release PR from conventional commits on master;
+# Opens and updates the release PR from conventional commits on main;
 # merging it tags vX.Y.Z, creates the GitHub Release and publishes to
 # crates.io through trusted publishing (no secrets).
 name: Release
 
 on:
   push:
-    branches: [master]
+    branches: [main]
 
 # Workflow level stays read-only; each job declares the writes it needs.
 permissions:
