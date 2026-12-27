@@ -242,7 +242,7 @@ fn write_fn_mods<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W
 fn write_error_fns<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
     writeln!(dest, r#"
         #[inline(never)]
-        extern fn missing_fn_exit() {{
+        extern "C" fn missing_fn_exit() {{
             println!("function was not loaded");
             __gl_imports::exit(1);
         }}
