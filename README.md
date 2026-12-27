@@ -44,3 +44,11 @@ A future version of the library may default to using this implementation.
 ## Can I draw to a `GtkGLArea` using `glium`?
 
 Hopefully soon.
+
+## Contributing
+
+Commits on `main` must be [conventional commits](https://www.conventionalcommits.org/):
+they drive the version bumps and CHANGELOG that release-please produces. Pull
+requests are squash-merged, with the PR title (checked in CI) as the commit
+subject. For direct commits, `lefthook install` enables a commit-msg hook that
+runs the same check.

@@ -1,0 +1,11 @@
+colors: false
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: npx --yes --package @commitlint/cli --package @commitlint/config-conventional -- commitlint --edit {1}
+
+    - name: no-fancy-dashes
+      run: >
+        ! grep -nE "$(printf '\342\200\222|\342\200\223|\342\200\224|\342\200\225|\342\210\222')" {1} ||
+        { echo "Commit message contains an em-dash or en-dash. Use plain hyphens instead."; exit 1; }
