@@ -1,6 +1,7 @@
-// Exercises the crate the way its dependents do: libepoxy is opened by name
-// with libloading and handed to `epoxy::load_with`, then GL is driven both
-// directly through epoxy and through glow fed by `epoxy::get_proc_addr`.
+// Exercises the crate the way its dependents do: functions are loaded with
+// `epoxy::load`, or with `epoxy::load_with` on a libepoxy opened by name with
+// libloading. GL is then driven both directly through epoxy and through glow
+// fed by `epoxy::get_proc_addr`.
 //
 // A headless context stands in for the GtkGLArea dependents draw into: epoxy
 // only needs some context to be current. It uses EGL on Mesa's surfaceless
@@ -90,7 +91,7 @@ mod context {
     }
 }
 
-fn load_epoxy() {
+fn load_with_libloading() {
     // Leaked so the dispatch table stays mapped for the rest of the process.
     let lib: &'static libloading::Library = Box::leak(Box::new(
         unsafe { libloading::Library::new(LIBEPOXY) }.expect(LIBEPOXY),
@@ -154,28 +155,35 @@ fn render_glow(gl: &glow::Context, rgba: [f32; 4]) -> [u8; 4] {
 fn loads_and_renders_like_dependents() {
     // One test function: `load_with` writes process-global storage, so
     // parallel test threads would race on it.
-    for api in context::apis() {
-        context::make_current(api);
-        load_epoxy();
+    // `epoxy::load` goes first, before anything else has opened libepoxy.
+    let loaders: [(&str, fn()); 2] = [("load", epoxy::load), ("load_with", load_with_libloading)];
+    for (loader, load) in loaders {
+        for api in context::apis() {
+            context::make_current(api);
+            epoxy::load_with(|_| ptr::null());
+            assert!(!epoxy::Clear::is_loaded());
+            load();
 
-        assert!(epoxy::GetString::is_loaded());
-        assert!(epoxy::Clear::is_loaded());
-        let version = unsafe { CStr::from_ptr(epoxy::GetString(epoxy::VERSION) as *const _) };
-        let version = version.to_str().unwrap();
-        assert!(!version.is_empty());
-        assert_eq!(version.starts_with("OpenGL ES"), api == "gles", "{}: {}", api, version);
+            assert!(epoxy::GetString::is_loaded());
+            assert!(epoxy::Clear::is_loaded());
+            let version = unsafe { CStr::from_ptr(epoxy::GetString(epoxy::VERSION) as *const _) };
+            let version = version.to_str().unwrap();
+            assert!(!version.is_empty());
+            assert_eq!(version.starts_with("OpenGL ES"), api == "gles", "{} {}: {}", loader, api, version);
 
-        assert_eq!(render_direct([1.0, 0.0, 0.0, 1.0]), [255, 0, 0, 255], "{} direct", api);
+            assert_eq!(render_direct([1.0, 0.0, 0.0, 1.0]), [255, 0, 0, 255], "{} {} direct", loader, api);
 
-        assert!(!epoxy::get_proc_addr("glClear").is_null());
-        assert!(epoxy::get_proc_addr("glNotARealFunction").is_null());
-        let gl = unsafe { glow::Context::from_loader_function(epoxy::get_proc_addr) };
-        assert_eq!(
-            unsafe { gl.get_parameter_string(glow::VERSION) },
-            version,
-            "{} glow sees a different context",
-            api
-        );
-        assert_eq!(render_glow(&gl, [0.0, 0.0, 1.0, 1.0]), [0, 0, 255, 255], "{} glow", api);
+            assert!(!epoxy::get_proc_addr("glClear").is_null());
+            assert!(epoxy::get_proc_addr("glNotARealFunction").is_null());
+            let gl = unsafe { glow::Context::from_loader_function(epoxy::get_proc_addr) };
+            assert_eq!(
+                unsafe { gl.get_parameter_string(glow::VERSION) },
+                version,
+                "{} {} glow sees a different context",
+                loader,
+                api
+            );
+            assert_eq!(render_glow(&gl, [0.0, 0.0, 1.0, 1.0]), [0, 0, 255, 255], "{} {} glow", loader, api);
+        }
     }
 }
