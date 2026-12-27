@@ -47,7 +47,6 @@ fn write_header<W>(dest: &mut W) -> io::Result<()>
     writeln!(dest,
              r#"
         mod __gl_imports {{
-            pub extern crate libc;
             pub use std::mem;
             pub use std::ptr;
             pub use std::os::raw;
@@ -119,8 +118,10 @@ fn write_fns<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W: io
         writeln!(dest, r#"
             #[allow(non_snake_case, unused_variables, dead_code)] #[inline]
             pub unsafe fn {name}({params}) -> {return_suffix} {{
-                __gl_imports::mem::transmute::<_, extern "system" fn({typed_params}) -> {return_suffix}>
-                    (*storage::{name}.pf)({idents})
+                unsafe {{
+                    __gl_imports::mem::transmute::<_, extern "system" fn({typed_params}) -> {return_suffix}>
+                        (*storage::{name}.pf)({idents})
+                }}
             }}"#,
             name = c.proto.ident,
             params = gen_parameters(c, true, true).join(", "),

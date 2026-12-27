@@ -8,7 +8,8 @@ license = "Apache-2.0"
 name = "epoxy"
 repository = "https://github.com/mjkoo/epoxy-rs"
 version = "0.1.2"
-edition = "2015"
+edition = "2024"
+rust-version = "1.85"
 
 [build-dependencies]
 gl_generator = "0.14"
@@ -23,4 +24,5 @@ debug_marker = []
 
 [dev-dependencies]
 glow = "0.18.0"
-libloading = "0.9.1"
+# 0.9 needs a newer Rust than rust-version, and the tests run on that too.
+libloading = "0.8.9"

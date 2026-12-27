@@ -1,8 +1,5 @@
 // Based on `glium`'s build/main.rs
 
-extern crate gl_generator;
-extern crate pkg_config;
-
 mod epoxy_gen;
 
 use std::env;

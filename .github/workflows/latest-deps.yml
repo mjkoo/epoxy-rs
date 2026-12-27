@@ -37,13 +37,56 @@ jobs:
         with:
           tool: just,cargo-deny
 
+      # What a user on current Rust gets: the newest releases, including ones
+      # that no longer support our rust-version.
       - name: Resolve from scratch
+        env:
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
         run: |
           rm Cargo.lock
           cargo generate-lockfile
 
       - name: Deny
         run: just deny
+
+      - name: Test
+        run: just test
+
+  msrv:
+    name: Test on the MSRV with latest dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libepoxy-dev libegl1 libegl-mesa0 libgl1-mesa-dri
+
+      - name: Read rust-version
+        id: msrv
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].rust_version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: just
+
+      # What a user on the MSRV gets: the newest releases that still support
+      # it. Fails when a dependency no longer has one.
+      - name: Resolve from scratch
+        run: |
+          rm Cargo.lock
+          cargo generate-lockfile
 
       - name: Test
         run: just test
