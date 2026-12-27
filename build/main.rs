@@ -18,7 +18,7 @@ fn main() {
     let out_dir = env::var("OUT_DIR").unwrap();
     let dest = Path::new(&out_dir);
 
-    let mut file = BufWriter::new(File::create(&dest.join("bindings.rs")).unwrap());
+    let mut file = BufWriter::new(File::create(dest.join("bindings.rs")).unwrap());
     generate_gl_bindings(&mut file);
 
     let _ = pkg_config::Config::new().probe("epoxy").unwrap();
