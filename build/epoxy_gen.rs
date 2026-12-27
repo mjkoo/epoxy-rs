@@ -276,7 +276,7 @@ fn write_get_proc_addr<W>(registry: &Registry, dest: &mut W) -> io::Result<()> w
     writeln!(dest, r#"
         #[allow(dead_code)]
         pub fn get_proc_addr(symbol: &str) -> *const __gl_imports::raw::c_void {{
-            match &symbol[..] {{
+            match symbol {{
     "#)?;
 
     for c in &registry.cmds {
