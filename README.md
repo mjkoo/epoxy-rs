@@ -22,28 +22,39 @@ issue.
 
 ## Using the bindings
 
-`epoxy` currently requires a loader function similar to the `gl` crate, except
-instead of locating the raw OpenGL functions it locates the equivalent
-`libepoxy` symbols, preventing the conflicts described above. Code using the
-`shared_library` crate like the following should work in most cases:
+Load the functions once, before the first GL call:
 
+```rust
+epoxy::load();
 ```
-epoxy::load_with(|s| {
-    unsafe {
-        match DynamicLibrary::open(None).unwrap().symbol(s) {
-            Ok(v) => v,
-            Err(_) => ptr::null(),
-        }
-    }
-});
+
+GL functions can then be called directly (`epoxy::Clear`, ...), or
+`epoxy::get_proc_addr` can be passed to any crate that takes a loader function,
+such as `gl`, `glow`, `glium` or `femtovg`:
+
+```rust
 gl::load_with(epoxy::get_proc_addr);
 ```
 
-A future version of the library may default to using this implementation.
+`epoxy::load` is only available on Unix. On other platforms, or to load
+libepoxy from a specific path, open the library yourself and use
+`epoxy::load_with`, for example with the `libloading` crate:
+
+```rust
+let library = unsafe { libloading::Library::new("libepoxy-0.dll") }.unwrap();
+epoxy::load_with(|name| {
+    unsafe { library.get::<*const c_void>(name.as_bytes()) }
+        .map(|symbol| *symbol)
+        .unwrap_or(ptr::null())
+});
+std::mem::forget(library); // the loaded functions must stay mapped
+```
 
 ## Can I draw to a `GtkGLArea` using `glium`?
 
-Hopefully soon.
+Yes, see the
+[`glium_gl_area` example](https://github.com/gtk-rs/gtk4-rs/tree/main/examples/glium_gl_area)
+in `gtk4-rs`.
 
 ## Contributing
 

@@ -8,3 +8,64 @@
 )]
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+
+#[cfg(unix)]
+extern crate libc;
+
+#[cfg(unix)]
+extern "C" {
+    fn epoxy_gl_version() -> std::os::raw::c_int;
+}
+
+/// Loads every function from the libepoxy this crate is linked to.
+///
+/// Call this once, before any GL function. No GL context has to be current
+/// yet. Functions the installed libepoxy does not have stay unloaded, which
+/// each function's `is_loaded` reports.
+///
+/// Only available on Unix. Elsewhere, or to load libepoxy from a specific
+/// path, use [`load_with`].
+///
+/// ```no_run
+/// epoxy::load();
+/// unsafe { epoxy::Clear(epoxy::COLOR_BUFFER_BIT) };
+/// ```
+///
+/// # Panics
+///
+/// Panics if libepoxy's symbols cannot be found, for example because it was
+/// linked statically.
+#[cfg(unix)]
+pub fn load() {
+    let handle = unsafe { libepoxy_handle() };
+    load_with(|symbol| {
+        let symbol = std::ffi::CString::new(symbol).unwrap();
+        unsafe { libc::dlsym(handle, symbol.as_ptr()) as *const _ }
+    });
+    assert!(Clear::is_loaded(), "libepoxy's symbols were not found");
+}
+
+/// Returns a `dlsym` handle that finds libepoxy's symbols.
+#[cfg(unix)]
+unsafe fn libepoxy_handle() -> *mut libc::c_void {
+    let name = b"epoxy_gl_version\0".as_ptr() as *const _;
+    if !libc::dlsym(libc::RTLD_DEFAULT, name).is_null() {
+        return libc::RTLD_DEFAULT;
+    }
+
+    // In a plugin opened with `RTLD_LOCAL`, some platforms (musl) leave the
+    // plugin's dependencies out of the default scope. Reopen the library that
+    // `epoxy_gl_version` is in, which only returns a handle as it is already
+    // loaded.
+    //
+    // This is also the crate's only direct reference to libepoxy: without one,
+    // linkers drop the library and no symbols are found at all.
+    let mut info: libc::Dl_info = std::mem::zeroed();
+    if libc::dladdr(epoxy_gl_version as *const _, &mut info) != 0 {
+        let handle = libc::dlopen(info.dli_fname, libc::RTLD_LAZY);
+        if !handle.is_null() {
+            return handle;
+        }
+    }
+    libc::RTLD_DEFAULT
+}
