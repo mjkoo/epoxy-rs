@@ -50,6 +50,11 @@ epoxy::load_with(|name| {
 std::mem::forget(library); // the loaded functions must stay mapped
 ```
 
+## Minimum supported Rust version
+
+Rust 1.85. CI runs the tests on that version, and raising it is treated as a
+breaking change.
+
 ## Can I draw to a `GtkGLArea` using `glium`?
 
 Yes, see the

@@ -9,10 +9,6 @@
 
 #![cfg(target_os = "linux")]
 
-extern crate epoxy;
-extern crate glow;
-extern crate libloading;
-
 use glow::HasContext;
 use std::ffi::CStr;
 use std::os::raw::c_void;
@@ -52,7 +48,7 @@ mod context {
             let get_proc: libloading::Symbol<unsafe extern "C" fn(*const c_char) -> *const c_void> =
                 egl.get(b"eglGetProcAddress").unwrap();
             let get_platform_display: unsafe extern "C" fn(c_uint, *mut c_void, *const isize) -> *mut c_void =
-                std::mem::transmute(get_proc(b"eglGetPlatformDisplayEXT\0".as_ptr() as *const c_char));
+                std::mem::transmute(get_proc(c"eglGetPlatformDisplayEXT".as_ptr()));
             let initialize: libloading::Symbol<unsafe extern "C" fn(*mut c_void, *mut c_int, *mut c_int) -> c_uint> =
                 egl.get(b"eglInitialize").unwrap();
             let choose_config: libloading::Symbol<
