@@ -48,6 +48,9 @@ jobs:
       - name: Test
         run: just test
 
+      - name: Test with all features
+        run: just test --all-features
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

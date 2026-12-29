@@ -150,7 +150,7 @@ fn gen_return_type(cmd: &Cmd) -> String {
 fn write_fnptr_struct_def<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
     writeln!(dest, "
         #[allow(missing_copy_implementations)]
-        pub struct FnPtr {{
+        struct FnPtr {{
             /// Pointer to the entry in libepoxy's dispatch table
             pf: *const *const __gl_imports::raw::c_void,
             /// True if the pointer points to a real function, false if points to an error fn
@@ -158,7 +158,7 @@ fn write_fnptr_struct_def<W>(dest: &mut W) -> io::Result<()> where W: io::Write 
         }}
         impl FnPtr {{
             /// Creates a `FnPtr` from a load attempt.
-            pub fn new(ptr: *const *const __gl_imports::raw::c_void) -> FnPtr {{
+            fn new(ptr: *const *const __gl_imports::raw::c_void) -> FnPtr {{
                 if ptr.is_null() {{
                     FnPtr {{
                         pf: &PMISSING_FN_EXIT,
