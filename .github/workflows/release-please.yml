@@ -1,18 +1,19 @@
-# Opens and updates the release PR from conventional commits on main;
-# merging it tags vX.Y.Z, creates the GitHub Release and publishes to
-# crates.io through trusted publishing (no secrets).
+# Opens and updates the release PR from conventional commits on the branch
+# that was pushed: main, or a maintenance-X.Y branch for patch releases of an
+# older series. Merging it tags vX.Y.Z, creates the GitHub Release and
+# publishes to crates.io through trusted publishing (no secrets).
 name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, "maintenance-*"]
 
 # Workflow level stays read-only; each job declares the writes it needs.
 permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -31,6 +32,8 @@ jobs:
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         # Reads release-please-config.json and .release-please-manifest.json.
+        with:
+          target-branch: ${{ github.ref_name }}
 
   publish-crates:
     name: Publish to crates.io
