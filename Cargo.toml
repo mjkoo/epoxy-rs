@@ -11,14 +11,14 @@ version = "0.1.2"
 edition = "2015"
 
 [build-dependencies]
-gl_generator = "0.14"
+gl_generator = { version = "0.14", features = ["unstable_generator_utils"] }
 pkg-config = "0.3"
 
 [dependencies]
 libc = "0.2"
 
 [features]
-default = ["gl_generator/unstable_generator_utils"]
+default = []
 debug_marker = []
 
 [dev-dependencies]
