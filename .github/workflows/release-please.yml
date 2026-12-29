@@ -1,12 +1,12 @@
 # Maintenance releases of the 0.1 series. Opens and updates the release PR
-# from conventional commits on 0.1.x; merging it tags v0.1.Z, creates the
+# from conventional commits on maintenance-0.1; merging it tags v0.1.Z, creates the
 # GitHub Release and publishes to crates.io through trusted publishing (no
 # secrets).
 name: Release
 
 on:
   push:
-    branches: ["0.1.x"]
+    branches: ["maintenance-0.1"]
 
 # Workflow level stays read-only; each job declares the writes it needs.
 permissions:
@@ -33,7 +33,7 @@ jobs:
         id: release
         # Reads release-please-config.json and .release-please-manifest.json.
         with:
-          target-branch: 0.1.x
+          target-branch: maintenance-0.1
 
   publish-crates:
     name: Publish to crates.io
