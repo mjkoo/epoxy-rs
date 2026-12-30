@@ -29,7 +29,7 @@ impl Generator for EpoxyGenerator {
         write_type_aliases(registry, dest)?;
         write_enums(registry, dest)?;
         write_fns(registry, dest)?;
-        write_fnptr_struct_def(dest)?;
+        write_storage_fns(dest)?;
         write_ptrs(registry, dest)?;
         write_fn_mods(registry, dest)?;
         write_error_fns(dest)?;
@@ -51,6 +51,7 @@ fn write_header<W>(dest: &mut W) -> io::Result<()>
             pub use std::ptr;
             pub use std::os::raw;
             pub use std::process::exit;
+            pub use std::sync::atomic::{{AtomicPtr, Ordering}};
         }}
     "#)
 }
@@ -120,7 +121,7 @@ fn write_fns<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W: io
             pub unsafe fn {name}({params}) -> {return_suffix} {{
                 unsafe {{
                     __gl_imports::mem::transmute::<_, extern "system" fn({typed_params}) -> {return_suffix}>
-                        (*storage::{name}.pf)({idents})
+                        (*storage::{name}.load(__gl_imports::Ordering::Relaxed))({idents})
                 }}
             }}"#,
             name = c.proto.ident,
@@ -146,46 +147,37 @@ fn gen_return_type(cmd: &Cmd) -> String {
     ty.to_string()
 }
 
-/// Creates a `FnPtr` structure which contains the store for a single binding.
-fn write_fnptr_struct_def<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
+/// Creates the helpers that read and write the cells in the `storage` module.
+///
+/// A cell holds a pointer to an entry in libepoxy's dispatch table, or `MISSING` until one is
+/// loaded. The cells are atomics so that loading is sound from any thread; a relaxed load is an
+/// ordinary read on the call path.
+fn write_storage_fns<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
     writeln!(dest, "
-        #[allow(missing_copy_implementations)]
-        struct FnPtr {{
-            /// Pointer to the entry in libepoxy's dispatch table
-            pf: *const *const __gl_imports::raw::c_void,
-            /// True if the pointer points to a real function, false if points to an error fn
-            is_loaded: bool,
+        type Cell = __gl_imports::AtomicPtr<*const __gl_imports::raw::c_void>;
+
+        /// Stores the result of a load attempt; null means the symbol was not found.
+        fn store(cell: &Cell, ptr: *const *const __gl_imports::raw::c_void) {{
+            let ptr = if ptr.is_null() {{ MISSING }} else {{ ptr.cast_mut() }};
+            cell.store(ptr, __gl_imports::Ordering::Relaxed);
         }}
-        impl FnPtr {{
-            /// Creates a `FnPtr` from a load attempt.
-            fn new(ptr: *const *const __gl_imports::raw::c_void) -> FnPtr {{
-                if ptr.is_null() {{
-                    FnPtr {{
-                        pf: &PMISSING_FN_EXIT,
-                        is_loaded: false,
-                    }}
-                }} else {{
-                    FnPtr {{ pf: ptr, is_loaded: true }}
-                }}
-            }}
+
+        fn is_loaded(cell: &Cell) -> bool {{
+            cell.load(__gl_imports::Ordering::Relaxed) != MISSING
         }}
     ")
 }
 
-/// Creates a `storage` module which contains a static `FnPtr` per GL command in the registry.
+/// Creates a `storage` module which contains a static cell per GL command in the registry.
 fn write_ptrs<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W: io::Write {
     writeln!(dest,
         "mod storage {{
             #![allow(non_snake_case, non_upper_case_globals)]
-            use super::PMISSING_FN_EXIT;
-            use super::FnPtr;")?;
+            use super::{{Cell, MISSING}};")?;
 
     for c in &registry.cmds {
         writeln!(dest,
-            "pub static mut {name}: FnPtr = FnPtr {{
-                pf: &PMISSING_FN_EXIT,
-                is_loaded: false,
-            }};",
+            "pub static {name}: Cell = Cell::new(MISSING);",
             name = c.proto.ident,
         )?;
     }
@@ -215,17 +207,14 @@ fn write_fn_mods<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W
             #[allow(non_snake_case)]
             pub mod {fnname} {{
                 use super::{{storage, metaloadfn}};
-                use super::FnPtr;
                 #[inline]
                 #[allow(dead_code)]
                 pub fn is_loaded() -> bool {{
-                    unsafe {{ storage::{fnname}.is_loaded }}
+                    super::is_loaded(&storage::{fnname})
                 }}
                 #[allow(dead_code)]
                 pub fn load_with<F>(loadfn: F) where F: FnMut(&str) -> *const super::__gl_imports::raw::c_void {{
-                    unsafe {{
-                        storage::{fnname} = FnPtr::new(metaloadfn(loadfn, "epoxy_{symbol}", {fallbacks}))
-                    }}
+                    super::store(&storage::{fnname}, metaloadfn(loadfn, "epoxy_{symbol}", {fallbacks}))
                 }}
             }}"#,
             fnname = fnname,
@@ -237,9 +226,10 @@ fn write_fn_mods<W>(registry: &Registry, dest: &mut W) -> io::Result<()> where W
     Ok(())
 }
 
-/// Creates a `missing_fn_exit` function.
+/// Creates a `missing_fn_exit` function and `MISSING`, the value of a cell with nothing loaded.
 ///
-/// This function is the mock that is called if the real function could not be called.
+/// `MISSING` points at a function pointer to `missing_fn_exit`, the same shape as an entry in
+/// libepoxy's dispatch table, so calling an unloaded function reports it and exits.
 fn write_error_fns<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
     writeln!(dest, r#"
         #[inline(never)]
@@ -247,7 +237,8 @@ fn write_error_fns<W>(dest: &mut W) -> io::Result<()> where W: io::Write {
             println!("function was not loaded");
             __gl_imports::exit(1);
         }}
-        const PMISSING_FN_EXIT: *const __gl_imports::raw::c_void = missing_fn_exit as *const __gl_imports::raw::c_void;"#,
+        static MISSING_FN: extern "C" fn() = missing_fn_exit;
+        const MISSING: *mut *const __gl_imports::raw::c_void = (&raw const MISSING_FN).cast_mut().cast();"#,
     )
 }
 

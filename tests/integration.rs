@@ -150,7 +150,7 @@ fn render_glow(gl: &glow::Context, rgba: [f32; 4]) -> [u8; 4] {
 #[test]
 fn loads_and_renders_like_dependents() {
     // One test function: `load_with` writes process-global storage, so
-    // parallel test threads would race on it.
+    // parallel tests would see each other's loads.
     // `epoxy::load` goes first, before anything else has opened libepoxy.
     let loaders: [(&str, fn()); 2] = [("load", epoxy::load), ("load_with", load_with_libloading)];
     for (loader, load) in loaders {
